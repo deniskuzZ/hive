@@ -36,6 +36,7 @@ import static org.apache.parquet.schema.Types.optional;
 import static org.apache.parquet.schema.Types.required;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
@@ -84,9 +85,15 @@ import org.apache.hadoop.hive.serde2.typeinfo.PrimitiveTypeInfo;
 import org.apache.hadoop.hive.serde2.typeinfo.TypeInfo;
 import org.apache.hadoop.hive.serde2.typeinfo.TypeInfoFactory;
 import org.apache.parquet.column.ColumnDescriptor;
+import org.apache.parquet.column.Dictionary;
 import org.apache.parquet.column.EncodingStats;
 import org.apache.parquet.column.ParquetProperties.WriterVersion;
+import org.apache.parquet.column.page.DataPage;
+import org.apache.parquet.column.page.DataPageV1;
+import org.apache.parquet.column.page.DataPageV2;
+import org.apache.parquet.column.page.DictionaryPage;
 import org.apache.parquet.column.page.PageReadStore;
+import org.apache.parquet.column.page.PageReader;
 import org.apache.parquet.example.data.Group;
 import org.apache.parquet.example.data.simple.SimpleGroupFactory;
 import org.apache.parquet.hadoop.ParquetFileReader;
@@ -560,6 +567,78 @@ public class TestVectorizedPrimitiveColumnReader {
       assertTrue(pages.hasNonDictionaryEncodedPages());
     }
     assertReads(file, ints, TypeInfoFactory.intTypeInfo, asLong(ints));
+  }
+
+  /**
+   * A string batch whose rows all come from dictionary pages carries the token of the dictionary and the id of each
+   * row's entry, also where CHAR(5) truncates all entries to one value; a batch with a row of a PLAIN page carries none.
+   */
+  @Test
+  public void testDictionaryIds() throws IOException {
+    Column strings = new Column(optional(BINARY).as(stringType()).named("s"),
+        withNulls(row -> utf8("value" + growingCardinality(row))));
+    Path file = write(ROWS, strings);
+    Set<Long> tokens = new HashSet<>();
+    for (TypeInfo hiveType : List.of(TypeInfoFactory.stringTypeInfo, TypeInfoFactory.getCharTypeInfo(5))) {
+      for (int batchSize : BATCH_SIZES) {
+        long token = assertDictionaryIds(file, strings, hiveType, batchSize);
+        assertEquals(dictionaryEncoding, token != 0);
+        assertTrue("a token of its own for each reader", token == 0 || tokens.add(token));
+      }
+    }
+  }
+
+  /** Compares the ids with the dictionary page of the column; returns the token of its batches, 0 if none has one. */
+  private long assertDictionaryIds(Path file, Column column, TypeInfo hiveType, int batchSize) throws IOException {
+    try (ParquetFileReader fileReader = open(file); ParquetFileReader pageFileReader = open(file)) {
+      PageReadStore rowGroup = fileReader.readNextRowGroup();
+      VectorizedPrimitiveColumnReader reader =
+          columnReader(rowGroup, column, hiveType, DEFAULT_CONVERSION_OPTIONS);
+      ColumnDescriptor descriptor = fileReader.getFileMetaData().getSchema().getColumns().get(0);
+      PageReader pages = pageFileReader.readNextRowGroup().getPageReader(descriptor);
+      DictionaryPage dictionaryPage = pages.readDictionaryPage();
+      Dictionary dictionary =
+          dictionaryPage == null ? null : dictionaryPage.getEncoding().initDictionary(descriptor, dictionaryPage);
+      long dictionaryRows = dictionaryRows(pages);
+      assertTrue("PLAIN pages", dictionaryRows < ROWS);
+      BytesColumnVector vector = new BytesColumnVector(batchSize);
+      long token = 0;
+      for (int first = 0; first < ROWS; first += batchSize) {
+        int size = Math.min(batchSize, ROWS - first);
+        vector.reset();
+        reader.readBatch(size, vector, hiveType);
+
+        if (first + size <= dictionaryRows) {
+          token = first == 0 ? vector.dictionaryToken : token;
+          assertNotEquals(0, token);
+          assertEquals(token, vector.dictionaryToken);
+          assertEquals(dictionary.getMaxId() + 1, vector.dictionarySize);
+          for (int i = 0; i < size; i++) {
+            if (!vector.isNull[i]) {
+              assertArrayEquals("row " + (first + i), (byte[]) column.values().apply(first + i),
+                  dictionary.decodeToBinary(vector.dictionaryIds[i]).getBytes());
+            }
+          }
+        } else {
+          assertEquals("row " + first, 0, vector.dictionaryToken);
+        }
+      }
+      return token;
+    }
+  }
+
+  /** The rows of the dictionary pages, which come before the PLAIN ones. */
+  private static long dictionaryRows(PageReader pages) {
+    long rows = 0;
+    for (DataPage page = pages.readPage(); page != null; page = pages.readPage()) {
+      boolean usesDictionary = switch (page) {
+        case DataPageV1 v1 -> v1.getValueEncoding().usesDictionary();
+        case DataPageV2 v2 -> v2.getDataEncoding().usesDictionary();
+        default -> throw new IllegalArgumentException(page.toString());
+      };
+      rows += usesDictionary ? page.getValueCount() : 0;
+    }
+    return rows;
   }
 
   /** A batch of no rows reads nothing and leaves the flags of the vector. */

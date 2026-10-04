@@ -37,6 +37,7 @@ import org.apache.parquet.schema.PrimitiveType;
 
 import java.io.IOException;
 import java.util.BitSet;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * The dictionary of a column chunk, converted once to the Hive type and copied into each batch by id.
@@ -96,6 +97,10 @@ abstract class DictionaryValues {
 
   /** Sets up what the vector carries for a whole batch: its calendar, or its decimal precision and scale. */
   void beginBatch(ColumnVector column) {
+  }
+
+  /** Ends a batch; {@code dictionaryOnly} says every row came from a dictionary page. */
+  void endBatch(ColumnVector column, boolean dictionaryOnly) {
   }
 
   /**
@@ -351,11 +356,16 @@ abstract class DictionaryValues {
    * Bytes vectors: STRING, CHAR, VARCHAR and BINARY. The bytes of the entries are packed into one array, and a row
    * references its entry there: {@code entries} may spread them over several arrays, which costs a load more per row.
    * The array outlives the dictionary page, which may be a cache buffer.
+   *
+   * <p>Each row also gets the id of its entry, and a batch whose rows all came from the dictionary carries the token of
+   * the dictionary, so a consumer can key on the ids.
    */
   static final class Bytes extends DictionaryValues {
+    private static final AtomicLong TOKENS = new AtomicLong();
     private byte[] packedEntries;
     /** Where each entry starts in {@link #packedEntries}, and where the last one ends. */
     private int[] entryOffsets;
+    private long token;
 
     Bytes(Dictionary dictionary, PerValueReader entryReader) {
       super(dictionary, entryReader);
@@ -382,11 +392,16 @@ abstract class DictionaryValues {
           System.arraycopy(e.vector[id], e.start[id], packedEntries, entryOffsets[id], e.length[id]);
         }
       }
+      token = TOKENS.incrementAndGet();
     }
 
     @Override
     void copyEntriesToRows(int total, int nonNull, int offset, ColumnVector column, int[] ids) {
       BytesColumnVector c = (BytesColumnVector) column;
+      if (c.dictionaryIds == null || c.dictionaryIds.length < c.vector.length) {
+        c.dictionaryIds = new int[c.vector.length];
+      }
+      int[] rowIds = c.dictionaryIds;
       boolean[] isNull = c.isNull;
       byte[][] vector = c.vector;
       int[] start = c.start;
@@ -403,8 +418,16 @@ abstract class DictionaryValues {
           }
           start[i] = offsets[id];
           length[i] = offsets[id + 1] - offsets[id];
+          rowIds[i] = id;
         }
       }
+    }
+
+    @Override
+    void endBatch(ColumnVector column, boolean dictionaryOnly) {
+      BytesColumnVector c = (BytesColumnVector) column;
+      c.dictionaryToken = dictionaryOnly ? token : 0;
+      c.dictionarySize = dictionaryOnly ? entryOffsets.length - 1 : 0;
     }
 
     /** Strings are not compared. */

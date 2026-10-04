@@ -159,6 +159,7 @@ public class VectorizedPrimitiveColumnReader implements VectorizedColumnReader {
       return;
     }
     beginBatch(total, column);
+    boolean dictionaryOnly = true;
     int rowId = 0;
     while (rowId < total) {
       if (rowsLeftInPage == 0) {
@@ -167,6 +168,7 @@ public class VectorizedPrimitiveColumnReader implements VectorizedColumnReader {
       int n = Math.min(total - rowId, rowsLeftInPage);
       int nulls = readLevels(n, column, rowId);
       int nonNull = n - nulls;
+      dictionaryOnly &= pageEncoding.usesDictionary();
       if (pageEncoding.usesDictionary()) {
         dictionaryIdReader.readIntegers(nonNull, dictionaryIds, 0);
         dictionaryValues.decodeDictionaryIds(n, nonNull, rowId, column, dictionaryIds);
@@ -178,6 +180,7 @@ public class VectorizedPrimitiveColumnReader implements VectorizedColumnReader {
       rowsLeftInPage -= n;
       rowId += n;
     }
+    dictionaryValues.endBatch(column, dictionaryOnly);
     // A NULL makes a batch non-repeating, as does a caller that did not allow it (a struct field).
     column.isRepeating = column.isRepeating && column.noNulls && dictionaryValues.isBatchRepeating(column, total);
   }
