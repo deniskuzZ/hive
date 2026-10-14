@@ -2093,6 +2093,8 @@ public class StatsRulesProcFactory {
             ColStatistics cs = joinStats.get(pos).getColumnStatisticsFromColName(colName);
             String outColName = key;
             if (cs != null) {
+              // a renamed copy: the outer join estimate below looks the join keys up by their input names
+              cs = cs.clone();
               cs.setColumnName(outColName);
             }
             outColStats.add(cs);
@@ -2659,6 +2661,8 @@ public class StatsRulesProcFactory {
         colNameStatsAvailable.add(cs.getColumnName());
         int pos = jop.getConf().getReversedExprs().get(cs.getColumnName());
         long oldDV = cs.getCountDistint();
+        long oldRowCount = rowCountParents.get(pos);
+        double ratio = (double) newNumRows / (double) oldRowCount;
 
         // countDistinct < 0 means "unknown"
         if (oldDV >= 0) {
@@ -2674,10 +2678,13 @@ public class StatsRulesProcFactory {
               newDV = 1;
             }
           } else {
-            long oldRowCount = rowCountParents.get(pos);
-            newDV = StatsUtils.scaleDownNDV(oldDV, (double) newNumRows / (double) oldRowCount);
+            newDV = StatsUtils.scaleDownNDV(oldDV, ratio);
           }
           cs.setCountDistint(newDV);
+        }
+        // a column keeps its fraction of nulls through the join
+        if (cs.getNumNulls() > 0) {
+          cs.setNumNulls(Math.round(ratio * cs.getNumNulls()));
         }
         updateNumNulls(cs, leftUnmatchedRows, rightUnmatchedRows, newNumRows, pos, jop);
       }
