@@ -1,0 +1,184 @@
+PREHOOK: query: create table sarg_swap (a int, b int) stored by iceberg stored as parquet tblproperties ('format-version'='2')
+PREHOOK: type: CREATETABLE
+PREHOOK: Output: database:default
+PREHOOK: Output: default@sarg_swap
+POSTHOOK: query: create table sarg_swap (a int, b int) stored by iceberg stored as parquet tblproperties ('format-version'='2')
+POSTHOOK: type: CREATETABLE
+POSTHOOK: Output: database:default
+POSTHOOK: Output: default@sarg_swap
+PREHOOK: query: insert into sarg_swap values (1, 101), (2, 102), (3, 103), (4, 104), (5, 105)
+PREHOOK: type: QUERY
+PREHOOK: Input: _dummy_database@_dummy_table
+PREHOOK: Output: default@sarg_swap
+POSTHOOK: query: insert into sarg_swap values (1, 101), (2, 102), (3, 103), (4, 104), (5, 105)
+POSTHOOK: type: QUERY
+POSTHOOK: Input: _dummy_database@_dummy_table
+POSTHOOK: Output: default@sarg_swap
+PREHOOK: query: alter table sarg_swap change column a tmp int
+PREHOOK: type: ALTERTABLE_RENAMECOL
+PREHOOK: Input: default@sarg_swap
+PREHOOK: Output: default@sarg_swap
+POSTHOOK: query: alter table sarg_swap change column a tmp int
+POSTHOOK: type: ALTERTABLE_RENAMECOL
+POSTHOOK: Input: default@sarg_swap
+POSTHOOK: Output: default@sarg_swap
+PREHOOK: query: alter table sarg_swap change column b a int
+PREHOOK: type: ALTERTABLE_RENAMECOL
+PREHOOK: Input: default@sarg_swap
+PREHOOK: Output: default@sarg_swap
+POSTHOOK: query: alter table sarg_swap change column b a int
+POSTHOOK: type: ALTERTABLE_RENAMECOL
+POSTHOOK: Input: default@sarg_swap
+POSTHOOK: Output: default@sarg_swap
+PREHOOK: query: alter table sarg_swap change column tmp b int
+PREHOOK: type: ALTERTABLE_RENAMECOL
+PREHOOK: Input: default@sarg_swap
+PREHOOK: Output: default@sarg_swap
+POSTHOOK: query: alter table sarg_swap change column tmp b int
+POSTHOOK: type: ALTERTABLE_RENAMECOL
+POSTHOOK: Input: default@sarg_swap
+POSTHOOK: Output: default@sarg_swap
+PREHOOK: query: select * from sarg_swap order by b
+PREHOOK: type: QUERY
+PREHOOK: Input: default@sarg_swap
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select * from sarg_swap order by b
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@sarg_swap
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+1	101
+2	102
+3	103
+4	104
+5	105
+PREHOOK: query: select * from sarg_swap where a = 104
+PREHOOK: type: QUERY
+PREHOOK: Input: default@sarg_swap
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select * from sarg_swap where a = 104
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@sarg_swap
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+4	104
+PREHOOK: query: select * from sarg_swap where b = 4
+PREHOOK: type: QUERY
+PREHOOK: Input: default@sarg_swap
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select * from sarg_swap where b = 4
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@sarg_swap
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+4	104
+PREHOOK: query: select * from sarg_swap where a = 104 or b = 1 order by b
+PREHOOK: type: QUERY
+PREHOOK: Input: default@sarg_swap
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select * from sarg_swap where a = 104 or b = 1 order by b
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@sarg_swap
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+1	101
+4	104
+PREHOOK: query: create table sarg_rename (a int, b int) stored by iceberg stored as parquet tblproperties ('format-version'='2')
+PREHOOK: type: CREATETABLE
+PREHOOK: Output: database:default
+PREHOOK: Output: default@sarg_rename
+POSTHOOK: query: create table sarg_rename (a int, b int) stored by iceberg stored as parquet tblproperties ('format-version'='2')
+POSTHOOK: type: CREATETABLE
+POSTHOOK: Output: database:default
+POSTHOOK: Output: default@sarg_rename
+PREHOOK: query: insert into sarg_rename values (1, 101), (2, 102), (3, 103), (4, 104), (5, 105)
+PREHOOK: type: QUERY
+PREHOOK: Input: _dummy_database@_dummy_table
+PREHOOK: Output: default@sarg_rename
+POSTHOOK: query: insert into sarg_rename values (1, 101), (2, 102), (3, 103), (4, 104), (5, 105)
+POSTHOOK: type: QUERY
+POSTHOOK: Input: _dummy_database@_dummy_table
+POSTHOOK: Output: default@sarg_rename
+PREHOOK: query: alter table sarg_rename change column a c int
+PREHOOK: type: ALTERTABLE_RENAMECOL
+PREHOOK: Input: default@sarg_rename
+PREHOOK: Output: default@sarg_rename
+POSTHOOK: query: alter table sarg_rename change column a c int
+POSTHOOK: type: ALTERTABLE_RENAMECOL
+POSTHOOK: Input: default@sarg_rename
+POSTHOOK: Output: default@sarg_rename
+PREHOOK: query: select * from sarg_rename where c = 4
+PREHOOK: type: QUERY
+PREHOOK: Input: default@sarg_rename
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select * from sarg_rename where c = 4
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@sarg_rename
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+4	104
+PREHOOK: query: create table sarg_readd (a int, b int) stored by iceberg stored as parquet tblproperties ('format-version'='2')
+PREHOOK: type: CREATETABLE
+PREHOOK: Output: database:default
+PREHOOK: Output: default@sarg_readd
+POSTHOOK: query: create table sarg_readd (a int, b int) stored by iceberg stored as parquet tblproperties ('format-version'='2')
+POSTHOOK: type: CREATETABLE
+POSTHOOK: Output: database:default
+POSTHOOK: Output: default@sarg_readd
+PREHOOK: query: insert into sarg_readd values (1, 11), (2, 12)
+PREHOOK: type: QUERY
+PREHOOK: Input: _dummy_database@_dummy_table
+PREHOOK: Output: default@sarg_readd
+POSTHOOK: query: insert into sarg_readd values (1, 11), (2, 12)
+POSTHOOK: type: QUERY
+POSTHOOK: Input: _dummy_database@_dummy_table
+POSTHOOK: Output: default@sarg_readd
+PREHOOK: query: alter table sarg_readd replace columns (b int)
+PREHOOK: type: ALTERTABLE_REPLACECOLS
+PREHOOK: Input: default@sarg_readd
+PREHOOK: Output: default@sarg_readd
+POSTHOOK: query: alter table sarg_readd replace columns (b int)
+POSTHOOK: type: ALTERTABLE_REPLACECOLS
+POSTHOOK: Input: default@sarg_readd
+POSTHOOK: Output: default@sarg_readd
+PREHOOK: query: alter table sarg_readd add columns (a int)
+PREHOOK: type: ALTERTABLE_ADDCOLS
+PREHOOK: Input: default@sarg_readd
+PREHOOK: Output: default@sarg_readd
+POSTHOOK: query: alter table sarg_readd add columns (a int)
+POSTHOOK: type: ALTERTABLE_ADDCOLS
+POSTHOOK: Input: default@sarg_readd
+POSTHOOK: Output: default@sarg_readd
+PREHOOK: query: insert into sarg_readd values (13, 3)
+PREHOOK: type: QUERY
+PREHOOK: Input: _dummy_database@_dummy_table
+PREHOOK: Output: default@sarg_readd
+POSTHOOK: query: insert into sarg_readd values (13, 3)
+POSTHOOK: type: QUERY
+POSTHOOK: Input: _dummy_database@_dummy_table
+POSTHOOK: Output: default@sarg_readd
+PREHOOK: query: select * from sarg_readd order by b
+PREHOOK: type: QUERY
+PREHOOK: Input: default@sarg_readd
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select * from sarg_readd order by b
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@sarg_readd
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+11	NULL
+12	NULL
+13	3
+PREHOOK: query: select * from sarg_readd where a is null order by b
+PREHOOK: type: QUERY
+PREHOOK: Input: default@sarg_readd
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select * from sarg_readd where a is null order by b
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@sarg_readd
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+11	NULL
+12	NULL
+PREHOOK: query: select * from sarg_readd where a = 3
+PREHOOK: type: QUERY
+PREHOOK: Input: default@sarg_readd
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select * from sarg_readd where a = 3
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@sarg_readd
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+13	3

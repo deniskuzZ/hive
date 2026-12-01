@@ -25,6 +25,13 @@ import com.google.common.annotations.VisibleForTesting;
 public final class IOConstants {
   public static final String COLUMNS = "columns";
   public static final String COLUMNS_TYPES = "columns.types";
+  /**
+   * A reader that resolves a file's columns by something else than their names (Iceberg: by field id) states the
+   * names its columns have in the file and in the table, as parallel lists; COLUMNS keeps the table's names. Read and
+   * written through {@link org.apache.hadoop.hive.ql.io.parquet.read.ParquetColumns}.
+   */
+  public static final String COLUMNS_NAMES_IN_FILE = "columns.names.in.file";
+  public static final String COLUMNS_NAMES_IN_TABLE = "columns.names.in.table";
   public static final String MAPRED_TASK_ID = "mapred.task.id";
 
   public static final String TEXTFILE = "TEXTFILE";

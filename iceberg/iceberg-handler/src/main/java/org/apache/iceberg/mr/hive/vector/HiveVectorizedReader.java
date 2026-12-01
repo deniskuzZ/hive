@@ -30,11 +30,11 @@ import org.apache.hadoop.hive.common.io.encoded.MemoryBufferOrBuffers;
 import org.apache.hadoop.hive.conf.HiveConf;
 import org.apache.hadoop.hive.llap.io.api.LlapProxy;
 import org.apache.hadoop.hive.ql.exec.vector.VectorizedRowBatch;
-import org.apache.hadoop.hive.ql.io.IOConstants;
 import org.apache.hadoop.hive.ql.io.SyntheticFileId;
 import org.apache.hadoop.hive.ql.io.orc.OrcSplit;
 import org.apache.hadoop.hive.ql.io.orc.VectorizedOrcInputFormat;
 import org.apache.hadoop.hive.ql.io.parquet.VectorizedParquetInputFormat;
+import org.apache.hadoop.hive.ql.io.parquet.read.ParquetColumns;
 import org.apache.hadoop.hive.ql.io.parquet.vector.VectorizedParquetRecordReader;
 import org.apache.hadoop.hive.serde2.ColumnProjectionUtils;
 import org.apache.hadoop.io.NullWritable;
@@ -282,7 +282,8 @@ public class HiveVectorizedReader {
 
     ParquetSchemaFieldNameVisitor psv = new ParquetSchemaFieldNameVisitor(fileSchema);
     TypeWithSchemaVisitor.visit(expectedSchema.asStruct(), typeWithIds, psv);
-    job.set(IOConstants.COLUMNS, psv.retrieveColumnNameList());
+    // the columns' names in the file, resolved by field id, and in the table; COLUMNS keeps the table's
+    ParquetColumns.setNames(job, psv.retrieveTableColumnNameList(), psv.retrieveColumnNameList());
 
     inputFormat.seInitialColumnDefaults(initialColumnDefaults);
     RecordReader<NullWritable, VectorizedRowBatch> reader = inputFormat.getRecordReader(split, job, reporter);

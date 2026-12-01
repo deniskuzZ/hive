@@ -40,6 +40,8 @@ class ParquetSchemaFieldNameVisitor extends TypeWithSchemaVisitor<Type> {
   private final MessageType originalFileSchema;
   private final Map<Integer, Type> typesById = Maps.newHashMap();
   private StringBuilder sb = new StringBuilder();
+  // the table's names of the same columns
+  private final StringBuilder tableNames = new StringBuilder();
   private static final String DUMMY_COL_NAME = "<<DUMMY_FOR_RECREATED_FIELD_IN_FILESCHEMA>>";
 
   ParquetSchemaFieldNameVisitor(MessageType originalFileSchema) {
@@ -68,16 +70,16 @@ class ParquetSchemaFieldNameVisitor extends TypeWithSchemaVisitor<Type> {
       if (fieldInPrunedFileSchema == null) {
         if (!originalFileSchema.containsField(field.name())) {
           // Must be a new field - it isn't in this parquet file yet, so add the new field name instead of null
-          appendToColNamesList(isMessageType, field.name());
+          appendToColNamesList(isMessageType, field.name(), field.name());
         } else {
           // This field is found in the parquet file with a different ID, so it must have been recreated since.
           // Inserting a dummy col name to force Hive Parquet reader returning null for this column.
-          appendToColNamesList(isMessageType, DUMMY_COL_NAME);
+          appendToColNamesList(isMessageType, field.name(), DUMMY_COL_NAME);
         }
       } else {
         // Already present column in this parquet file, add the original name
         types.add(fieldInPrunedFileSchema);
-        appendToColNamesList(isMessageType, fieldInPrunedFileSchema.getName());
+        appendToColNamesList(isMessageType, field.name(), fieldInPrunedFileSchema.getName());
       }
     }
 
@@ -92,9 +94,10 @@ class ParquetSchemaFieldNameVisitor extends TypeWithSchemaVisitor<Type> {
     }
   }
 
-  private void appendToColNamesList(boolean isMessageType, String colName) {
+  private void appendToColNamesList(boolean isMessageType, String tableColName, String colName) {
     if (isMessageType) {
       sb.append(colName).append(',');
+      tableNames.append(tableColName).append(',');
     }
   }
 
@@ -121,7 +124,7 @@ class ParquetSchemaFieldNameVisitor extends TypeWithSchemaVisitor<Type> {
       typesById.put(variant.getId().intValue(), variant);
     }
     // Add the variant field name to the column names list
-    appendToColNamesList(variant instanceof MessageType, variant.getName());
+    appendToColNamesList(variant instanceof MessageType, variant.getName(), variant.getName());
 
     return variant;
   }
@@ -134,8 +137,12 @@ class ParquetSchemaFieldNameVisitor extends TypeWithSchemaVisitor<Type> {
     return map;
   }
 
+  /** The table's names of the columns of {@link #retrieveColumnNameList}, in the same order. */
+  public String retrieveTableColumnNameList() {
+    return tableNames.substring(0, Math.max(0, tableNames.length() - 1));
+  }
+
   public String retrieveColumnNameList() {
-    sb.setLength(sb.length() - 1);
-    return sb.toString();
+    return sb.substring(0, Math.max(0, sb.length() - 1));
   }
 }

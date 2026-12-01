@@ -32,9 +32,9 @@ import org.apache.parquet.filter2.predicate.FilterPredicate;
 import org.apache.parquet.schema.MessageType;
 import org.apache.parquet.schema.Type;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 public class ParquetFilterPredicateConverter {
   private static final Logger LOG = LoggerFactory.getLogger(ParquetFilterPredicateConverter.class);
@@ -46,17 +46,17 @@ public class ParquetFilterPredicateConverter {
    *          if failed to convert.
    */
   public static FilterPredicate toFilterPredicate(SearchArgument sarg, MessageType schema, Map<String, TypeInfo> columnTypes) {
-    Map<String, TypeInfo> columns = null;
-    if (schema != null) {
-      columns = new HashMap<>();
-      for (Type field : schema.getFields()) {
-      String columnName = field.getName();
-        columns.put(columnName, columnTypes.get(columnName));
-      }
-    }
+    return toFilterPredicate(sarg, schema, columnTypes, UnaryOperator.identity());
+  }
 
+  /**
+   * As {@link #toFilterPredicate(SearchArgument, MessageType, Map)}, for a file that may name the columns otherwise:
+   * the search argument and the types name the table's columns, fileColumnOf gives a column's name in the file.
+   */
+  public static FilterPredicate toFilterPredicate(SearchArgument sarg, MessageType schema,
+      Map<String, TypeInfo> columnTypes, UnaryOperator<String> fileColumnOf) {
     try {
-      return translate(sarg.getExpression(), sarg.getLeaves(), columns, schema);
+      return translate(sarg.getExpression(), sarg.getLeaves(), columnTypes, schema, fileColumnOf);
     } catch(Exception e) {
       return null;
     }
@@ -65,12 +65,13 @@ public class ParquetFilterPredicateConverter {
   private static FilterPredicate translate(ExpressionTree root,
                                            List<PredicateLeaf> leaves,
                                            Map<String, TypeInfo> columns,
-                                           MessageType schema) throws Exception {
+                                           MessageType schema,
+                                           UnaryOperator<String> fileColumnOf) throws Exception {
     FilterPredicate p = null;
     switch (root.getOperator()) {
       case OR:
         for(ExpressionTree child: root.getChildren()) {
-          FilterPredicate childPredicate = translate(child, leaves, columns, schema);
+          FilterPredicate childPredicate = translate(child, leaves, columns, schema, fileColumnOf);
           if (childPredicate == null) {
             return null;
           }
@@ -85,9 +86,9 @@ public class ParquetFilterPredicateConverter {
       case AND:
         for(ExpressionTree child: root.getChildren()) {
           if (p == null) {
-            p = translate(child, leaves, columns, schema);
+            p = translate(child, leaves, columns, schema, fileColumnOf);
           } else {
-            FilterPredicate right = translate(child, leaves, columns, schema);
+            FilterPredicate right = translate(child, leaves, columns, schema, fileColumnOf);
             // constant means no filter, ignore it when it is null
             if(right != null){
               p = FilterApi.and(p, right);
@@ -97,7 +98,7 @@ public class ParquetFilterPredicateConverter {
         return p;
       case NOT:
         FilterPredicate op = translate(root.getChildren().get(0), leaves,
-            columns, schema);
+            columns, schema, fileColumnOf);
         if (op != null) {
           return FilterApi.not(op);
         } else {
@@ -105,16 +106,13 @@ public class ParquetFilterPredicateConverter {
         }
       case LEAF:
         PredicateLeaf leaf = leaves.get(root.getLeaf());
-
-        // If columns is null, then we need to create the leaf
-        if (columns.containsKey(leaf.getColumnName())) {
-          Type parquetType = schema.getType(leaf.getColumnName());
-          TypeInfo hiveType = columns.get(leaf.getColumnName());
-          return buildFilterPredicateFromPredicateLeaf(leaf, parquetType, hiveType);
-        } else {
-          // Do not create predicate if the leaf is not on the passed schema.
+        String fileColumn = fileColumnOf.apply(leaf.getColumnName());
+        // Do not create predicate if the leaf is not on the passed schema.
+        if (!schema.containsField(fileColumn)) {
           return null;
         }
+        return buildFilterPredicateFromPredicateLeaf(leaf, fileColumn, schema.getType(fileColumn),
+            columns.get(leaf.getColumnName()));
       case CONSTANT:
         return null;// no filter will be executed for constant
       default:
@@ -124,7 +122,7 @@ public class ParquetFilterPredicateConverter {
   }
 
   private static FilterPredicate buildFilterPredicateFromPredicateLeaf
-      (PredicateLeaf leaf, Type parquetType, TypeInfo columnType) throws Exception {
+      (PredicateLeaf leaf, String fileColumn, Type parquetType, TypeInfo columnType) throws Exception {
     LeafFilterFactory leafFilterFactory = new LeafFilterFactory();
     FilterPredicateLeafBuilder builder;
     try {
@@ -141,13 +139,13 @@ public class ParquetFilterPredicateConverter {
         }
         return builder.buildPredicate(leaf.getOperator(),
             literals,
-            leaf.getColumnName(),
+            fileColumn,
             columnType);
       } else {
         return builder
             .buildPredict(leaf.getOperator(),
                 leaf.getLiteral(),
-                leaf.getColumnName(),
+                fileColumn,
                 columnType);
       }
     } catch (NoDynamicValuesException e) {

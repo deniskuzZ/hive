@@ -67,6 +67,7 @@ import org.apache.hadoop.hive.ql.io.parquet.read.DataWritableReadSupport;
 import org.apache.hadoop.hive.ql.io.parquet.vector.ParquetFooterInputFromCache;
 import org.apache.hadoop.hive.ql.io.orc.encoded.StoppableAllocator;
 import org.apache.hadoop.hive.ql.io.parquet.ParquetRecordReaderBase;
+import org.apache.hadoop.hive.ql.io.parquet.read.ParquetColumns;
 import org.apache.hadoop.hive.ql.io.parquet.vector.VectorizedParquetRecordReader;
 import org.apache.hadoop.mapred.FileSplit;
 import org.apache.hadoop.mapred.JobConf;
@@ -190,7 +191,7 @@ public class ParquetEncodedDataReader extends CallableWithNdc<Void>
     }
     requestedSchema = DataWritableReadSupport.getRequestedSchema(
         jobConf.getBoolean(DataWritableReadSupport.PARQUET_COLUMN_INDEX_ACCESS, false),
-        DataWritableReadSupport.getColumnNames(jobConf.get(IOConstants.COLUMNS)),
+        ParquetColumns.of(jobConf).namesInFile(),
         DataWritableReadSupport.getColumnTypes(jobConf.get(IOConstants.COLUMNS_TYPES)),
         footer.getFileMetaData().getSchema(), jobConf);
     return footer;

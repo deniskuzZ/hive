@@ -843,4 +843,56 @@ public class TestParquetFilterPredicate {
     }
     return ParquetFilterPredicateConverter.toFilterPredicate(sarg, schema, columnTypes);
   }
+
+  @Test
+  public void testFilterOnTheFileNamesOfTheColumns() {
+    // two columns that swapped names after the file was written: the table's a is the file's b, its b the file's a
+    MessageType schema = MessageTypeParser.parseMessageType("message test { required int32 a; required int32 b; }");
+    SearchArgument sarg = SearchArgumentFactory.newBuilder()
+        .startAnd()
+        .equals("a", PredicateLeaf.Type.LONG, 104L)
+        .equals("b", PredicateLeaf.Type.LONG, 4L)
+        .end()
+        .build();
+    Map<String, TypeInfo> columnTypes = Map.of(
+        "a", TypeInfoFactory.getPrimitiveTypeInfo("int"), "b", TypeInfoFactory.getPrimitiveTypeInfo("int"));
+    Map<String, String> fileColumns = Map.of("a", "b", "b", "a");
+
+    FilterPredicate p = ParquetFilterPredicateConverter.toFilterPredicate(sarg, schema, columnTypes, fileColumns::get);
+
+    assertEquals("and(eq(b, 104), eq(a, 4))", p.toString());
+  }
+
+  @Test
+  public void testNoFilterOnAColumnTheFileDoesNotHold() {
+    // a column re-added under its name after the file was written: the file's a is the dropped one
+    MessageType schema = MessageTypeParser.parseMessageType("message test { required int32 a; required int32 b; }");
+    SearchArgument sarg = SearchArgumentFactory.newBuilder()
+        .startAnd()
+        .isNull("a", PredicateLeaf.Type.LONG)
+        .end()
+        .build();
+    Map<String, TypeInfo> columnTypes = Map.of(
+        "a", TypeInfoFactory.getPrimitiveTypeInfo("int"), "b", TypeInfoFactory.getPrimitiveTypeInfo("int"));
+    Map<String, String> fileColumns = Map.of("a", "<<not in the file>>", "b", "b");
+
+    assertNull(ParquetFilterPredicateConverter.toFilterPredicate(sarg, schema, columnTypes, fileColumns::get));
+  }
+
+  @Test
+  public void aLeafOnANestedColumnFiltersNothing() {
+    MessageType schema =
+        MessageTypeParser.parseMessageType("message test { optional group s { optional int32 x; } required int32 a; }");
+    SearchArgument sarg = SearchArgumentFactory.newBuilder()
+        .startAnd()
+        .equals("s.x", PredicateLeaf.Type.LONG, 1L)
+        .equals("a", PredicateLeaf.Type.LONG, 2L)
+        .end()
+        .build();
+    Map<String, TypeInfo> columnTypes = Map.of("a", TypeInfoFactory.getPrimitiveTypeInfo("int"));
+
+    FilterPredicate p = ParquetFilterPredicateConverter.toFilterPredicate(sarg, schema, columnTypes, name -> name);
+
+    assertEquals("eq(a, 2)", p.toString());
+  }
 }

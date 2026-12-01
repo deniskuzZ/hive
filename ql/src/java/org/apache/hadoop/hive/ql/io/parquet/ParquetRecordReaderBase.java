@@ -24,6 +24,7 @@ import org.apache.hadoop.hive.conf.HiveConf;
 import org.apache.hadoop.hive.ql.exec.Utilities;
 import org.apache.hadoop.hive.ql.io.IOConstants;
 import org.apache.hadoop.hive.ql.io.parquet.read.DataWritableReadSupport;
+import org.apache.hadoop.hive.ql.io.parquet.read.ParquetColumns;
 import org.apache.hadoop.hive.ql.io.parquet.read.ParquetFilterPredicateConverter;
 import org.apache.hadoop.hive.ql.io.sarg.ConvertAstToSearchArg;
 import org.apache.hadoop.hive.ql.io.sarg.SearchArgument;
@@ -55,6 +56,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 public abstract class ParquetRecordReaderBase {
   public static final Logger LOG = LoggerFactory.getLogger(ParquetRecordReaderBase.class);
@@ -215,11 +217,17 @@ public abstract class ParquetRecordReaderBase {
     for (int i = 0; i < names.length; i++) {
       columns.put(names[i], columnTypeList.get(i));
     }
+    // the filter names the table's columns, the file can name them otherwise
+    UnaryOperator<String> nameInFileOf = ParquetColumns.of(conf).nameInFileOf();
+    if (nameInFileOf == null) {
+      LOG.warn("No row group filter: the names of the columns in the file and in the table do not pair up");
+      return null;
+    }
 
     // Create the Parquet FilterPredicate without including columns that do not exist
     // on the schema (such as partition columns).
     MessageType newSchema = getSchemaWithoutPartitionColumns(conf, schema);
-    return ParquetFilterPredicateConverter.toFilterPredicate(sarg, newSchema, columns);
+    return ParquetFilterPredicateConverter.toFilterPredicate(sarg, newSchema, columns, nameInFileOf);
   }
 
   private static MessageType getSchemaWithoutPartitionColumns(JobConf conf, MessageType schema) {

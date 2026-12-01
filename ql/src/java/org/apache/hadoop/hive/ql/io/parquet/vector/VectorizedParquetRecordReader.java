@@ -44,6 +44,7 @@ import org.apache.hadoop.hive.ql.io.RowPositionAwareVectorizedRecordReader;
 import org.apache.hadoop.hive.ql.io.SyntheticFileId;
 import org.apache.hadoop.hive.ql.io.parquet.ParquetRecordReaderBase;
 import org.apache.hadoop.hive.ql.io.parquet.read.DataWritableReadSupport;
+import org.apache.hadoop.hive.ql.io.parquet.read.ParquetColumns;
 import org.apache.hadoop.hive.ql.metadata.HiveException;
 import org.apache.hadoop.hive.ql.plan.MapWork;
 import org.apache.hadoop.hive.ql.plan.PartitionDesc;
@@ -220,8 +221,7 @@ public class VectorizedParquetRecordReader extends ParquetRecordReaderBase
       configuration.getBoolean(DataWritableReadSupport.PARQUET_COLUMN_INDEX_ACCESS, false);
     long[] rowGroupOffsets = split.getRowGroupOffsets();
 
-    String columnNames = configuration.get(IOConstants.COLUMNS);
-    columnNamesList = DataWritableReadSupport.getColumnNames(columnNames);
+    columnNamesList = ParquetColumns.of(configuration).namesInFile();
     String columnTypes = configuration.get(IOConstants.COLUMNS_TYPES);
     columnTypesList = DataWritableReadSupport.getColumnTypes(columnTypes);
 

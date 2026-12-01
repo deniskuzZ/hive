@@ -25,8 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.apache.hadoop.conf.Configuration;
-import org.apache.hadoop.hive.ql.io.IOConstants;
-import org.apache.hadoop.hive.ql.io.parquet.read.DataWritableReadSupport;
+import org.apache.hadoop.hive.ql.io.parquet.read.ParquetColumns;
 import org.apache.hadoop.hive.serde2.ColumnProjectionUtils;
 import org.apache.iceberg.Schema;
 import org.apache.iceberg.relocated.com.google.common.collect.Lists;
@@ -60,12 +59,12 @@ public final class VariantProjectionUtil {
 
     public static VariantProjection create(
         MessageType fileSchema, Configuration conf, Schema icebergSchema) {
-      String columns = conf.get(IOConstants.COLUMNS);
-      if (columns == null || columns.isEmpty()) {
+      ParquetColumns columns = ParquetColumns.of(conf);
+      if (columns == null) {
         return null;
       }
 
-      List<String> columnNames = DataWritableReadSupport.getColumnNames(columns);
+      List<String> columnNames = columns.namesInFile();
       if (columnNames == null || columnNames.isEmpty()) {
         return null;
       }
