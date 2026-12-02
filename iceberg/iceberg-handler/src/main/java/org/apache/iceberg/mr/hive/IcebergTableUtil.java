@@ -469,7 +469,9 @@ public class IcebergTableUtil {
 
   public static PartitionData toPartitionData(StructLike sourceKey, Types.StructType sourceKeyType,
       Types.StructType targetKeyType) {
-    StructProjection projection = StructProjection.create(sourceKeyType, targetKeyType)
+    // the table's partition type leaves out a field whose source column was dropped, while the spec keeps it:
+    // such a field has no value, as in Iceberg's own partitions table
+    StructProjection projection = StructProjection.createAllowMissing(sourceKeyType, targetKeyType)
         .wrap(sourceKey);
     return toPartitionData(projection, targetKeyType);
   }
@@ -487,14 +489,17 @@ public class IcebergTableUtil {
       return DummyPartition.VOID;
     }
     // a field of no value renders as the text "null", which a value of that text renders as too,
-    // so the partition of no value takes the name Hive keeps for it and the two stay two
+    // so the partition of no value takes the name Hive keeps for it and the two stay two. A field whose
+    // source column was dropped has no value either, whatever its files hold: the table's partition type
+    // leaves it out, so its partitions are one, as in Iceberg's own partitions table
     List<PartitionField> fields = spec.fields();
     Class<?>[] javaClasses = spec.javaClasses();
+    Schema schema = spec.schema();
     String[] parts = path.split("/");
 
     boolean renamed = false;
     for (int i = 0; i < fields.size() && i < parts.length; i++) {
-      if (data.get(i, (Class<Object>) javaClasses[i]) == null) {
+      if (data.get(i, (Class<Object>) javaClasses[i]) == null || schema.findField(fields.get(i).sourceId()) == null) {
         parts[i] = fields.get(i).name() + "=" + ConfVars.DEFAULT_PARTITION_NAME.defaultStrVal;
         renamed = true;
       }
@@ -586,9 +591,11 @@ public class IcebergTableUtil {
     if (latestSpecOnly) {
       return table.spec().fields();
     }
+    // a field of an older spec whose source column was dropped has no column left to be named by
+    Schema schema = table.schema();
     return table.specs().values().stream()
         .flatMap(spec -> spec.fields().stream()
-            .filter(f -> !f.transform().isVoid()))
+            .filter(f -> !f.transform().isVoid() && schema.findField(f.sourceId()) != null))
         .distinct()
         .toList();
   }

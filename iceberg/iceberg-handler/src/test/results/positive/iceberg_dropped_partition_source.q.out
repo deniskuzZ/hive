@@ -1,0 +1,337 @@
+PREHOOK: query: create external table ice_dropped (id int, ts timestamp, region string)
+    partitioned by spec (region)
+stored by iceberg tblproperties ('format-version'='2')
+PREHOOK: type: CREATETABLE
+PREHOOK: Output: database:default
+PREHOOK: Output: default@ice_dropped
+POSTHOOK: query: create external table ice_dropped (id int, ts timestamp, region string)
+    partitioned by spec (region)
+stored by iceberg tblproperties ('format-version'='2')
+POSTHOOK: type: CREATETABLE
+POSTHOOK: Output: database:default
+POSTHOOK: Output: default@ice_dropped
+PREHOOK: query: insert into ice_dropped values
+    (1, '2024-01-01 10:07:00', 'eu'),
+    (2, '2024-01-01 11:30:00', 'us'),
+    (4, '2024-01-02 13:45:00', 'eu')
+PREHOOK: type: QUERY
+PREHOOK: Input: _dummy_database@_dummy_table
+PREHOOK: Output: default@ice_dropped
+POSTHOOK: query: insert into ice_dropped values
+    (1, '2024-01-01 10:07:00', 'eu'),
+    (2, '2024-01-01 11:30:00', 'us'),
+    (4, '2024-01-02 13:45:00', 'eu')
+POSTHOOK: type: QUERY
+POSTHOOK: Input: _dummy_database@_dummy_table
+POSTHOOK: Output: default@ice_dropped
+PREHOOK: query: alter table ice_dropped set partition spec (day(ts))
+PREHOOK: type: ALTERTABLE_SETPARTSPEC
+PREHOOK: Input: default@ice_dropped
+POSTHOOK: query: alter table ice_dropped set partition spec (day(ts))
+POSTHOOK: type: ALTERTABLE_SETPARTSPEC
+POSTHOOK: Input: default@ice_dropped
+POSTHOOK: Output: default@ice_dropped
+PREHOOK: query: insert into ice_dropped values
+    (3, '2024-01-02 09:07:30', 'us'),
+    (5, '2024-01-03 08:07:59', 'eu'),
+    (6, '2024-01-03 22:15:00', 'us')
+PREHOOK: type: QUERY
+PREHOOK: Input: _dummy_database@_dummy_table
+PREHOOK: Output: default@ice_dropped
+POSTHOOK: query: insert into ice_dropped values
+    (3, '2024-01-02 09:07:30', 'us'),
+    (5, '2024-01-03 08:07:59', 'eu'),
+    (6, '2024-01-03 22:15:00', 'us')
+POSTHOOK: type: QUERY
+POSTHOOK: Input: _dummy_database@_dummy_table
+POSTHOOK: Output: default@ice_dropped
+PREHOOK: query: alter table ice_dropped drop column region
+PREHOOK: type: ALTERTABLE_DROPCOL
+PREHOOK: Input: default@ice_dropped
+PREHOOK: Output: default@ice_dropped
+POSTHOOK: query: alter table ice_dropped drop column region
+POSTHOOK: type: ALTERTABLE_DROPCOL
+POSTHOOK: Input: default@ice_dropped
+POSTHOOK: Output: default@ice_dropped
+PREHOOK: query: select id, ts from ice_dropped
+PREHOOK: type: QUERY
+PREHOOK: Input: default@ice_dropped
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select id, ts from ice_dropped
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@ice_dropped
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+1	2024-01-01 10:07:00
+2	2024-01-01 11:30:00
+3	2024-01-02 09:07:30
+4	2024-01-02 13:45:00
+5	2024-01-03 08:07:59
+6	2024-01-03 22:15:00
+PREHOOK: query: select count(*) from ice_dropped
+PREHOOK: type: QUERY
+PREHOOK: Input: default@ice_dropped
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select count(*) from ice_dropped
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@ice_dropped
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+6
+PREHOOK: query: show partitions ice_dropped
+PREHOOK: type: SHOWPARTITIONS
+PREHOOK: Input: default@ice_dropped
+POSTHOOK: query: show partitions ice_dropped
+POSTHOOK: type: SHOWPARTITIONS
+POSTHOOK: Input: default@ice_dropped
+region=__HIVE_DEFAULT_PARTITION__
+ts_day=2024-01-02
+ts_day=2024-01-03
+PREHOOK: query: select id from ice_dropped where ts > '2024-01-02 12:00:00'
+PREHOOK: type: QUERY
+PREHOOK: Input: default@ice_dropped
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select id from ice_dropped where ts > '2024-01-02 12:00:00'
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@ice_dropped
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+4
+5
+6
+PREHOOK: query: explain select id from ice_dropped where ts < '2024-01-02 00:00:00'
+PREHOOK: type: QUERY
+PREHOOK: Input: default@ice_dropped
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: explain select id from ice_dropped where ts < '2024-01-02 00:00:00'
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@ice_dropped
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+STAGE DEPENDENCIES:
+  Stage-1 is a root stage
+  Stage-0 depends on stages: Stage-1
+
+STAGE PLANS:
+  Stage: Stage-1
+    Tez
+#### A masked pattern was here ####
+      Vertices:
+        Map 1 
+            Map Operator Tree:
+                TableScan
+                  alias: ice_dropped
+                  filterExpr: (ts < TIMESTAMP'2024-01-02 00:00:00') (type: boolean)
+                  Statistics: Num rows: 1 Data size: #Masked# Basic stats: COMPLETE Column stats: PARTIAL
+                  Filter Operator
+                    predicate: (ts < TIMESTAMP'2024-01-02 00:00:00') (type: boolean)
+                    Statistics: Num rows: 1 Data size: #Masked# Basic stats: COMPLETE Column stats: PARTIAL
+                    Select Operator
+                      expressions: id (type: int)
+                      outputColumnNames: _col0
+                      Statistics: Num rows: 1 Data size: #Masked# Basic stats: COMPLETE Column stats: PARTIAL
+                      File Output Operator
+                        compressed: false
+                        Statistics: Num rows: 1 Data size: #Masked# Basic stats: COMPLETE Column stats: PARTIAL
+                        table:
+                            input format: org.apache.hadoop.mapred.SequenceFileInputFormat
+                            output format: org.apache.hadoop.hive.ql.io.HiveSequenceFileOutputFormat
+                            serde: org.apache.hadoop.hive.serde2.lazy.LazySimpleSerDe
+            Execution mode: vectorized
+
+  Stage: Stage-0
+    Fetch Operator
+      limit: -1
+      Processor Tree:
+        ListSink
+
+PREHOOK: query: select id from ice_dropped where ts < '2024-01-02 00:00:00'
+PREHOOK: type: QUERY
+PREHOOK: Input: default@ice_dropped
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select id from ice_dropped where ts < '2024-01-02 00:00:00'
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@ice_dropped
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+1
+2
+PREHOOK: query: select id from ice_dropped where id = 3
+PREHOOK: type: QUERY
+PREHOOK: Input: default@ice_dropped
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select id from ice_dropped where id = 3
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@ice_dropped
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+3
+PREHOOK: query: select `partition`, spec_id, record_count, file_count from default.ice_dropped.partitions
+PREHOOK: type: QUERY
+PREHOOK: Input: default@ice_dropped
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select `partition`, spec_id, record_count, file_count from default.ice_dropped.partitions
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@ice_dropped
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+NULL	0	3	2
+{"ts_day":"2024-01-02"}	1	1	1
+{"ts_day":"2024-01-03"}	1	2	1
+PREHOOK: query: create external table ice_dropped_bucket (id int, ts timestamp, region string)
+    partitioned by spec (bucket(2, region))
+stored by iceberg tblproperties ('format-version'='2')
+PREHOOK: type: CREATETABLE
+PREHOOK: Output: database:default
+PREHOOK: Output: default@ice_dropped_bucket
+POSTHOOK: query: create external table ice_dropped_bucket (id int, ts timestamp, region string)
+    partitioned by spec (bucket(2, region))
+stored by iceberg tblproperties ('format-version'='2')
+POSTHOOK: type: CREATETABLE
+POSTHOOK: Output: database:default
+POSTHOOK: Output: default@ice_dropped_bucket
+PREHOOK: query: insert into ice_dropped_bucket values
+    (1, '2024-01-01 10:07:00', 'eu'),
+    (2, '2024-01-01 11:30:00', 'us'),
+    (4, '2024-01-02 13:45:00', 'ap')
+PREHOOK: type: QUERY
+PREHOOK: Input: _dummy_database@_dummy_table
+PREHOOK: Output: default@ice_dropped_bucket
+POSTHOOK: query: insert into ice_dropped_bucket values
+    (1, '2024-01-01 10:07:00', 'eu'),
+    (2, '2024-01-01 11:30:00', 'us'),
+    (4, '2024-01-02 13:45:00', 'ap')
+POSTHOOK: type: QUERY
+POSTHOOK: Input: _dummy_database@_dummy_table
+POSTHOOK: Output: default@ice_dropped_bucket
+PREHOOK: query: alter table ice_dropped_bucket set partition spec (day(ts))
+PREHOOK: type: ALTERTABLE_SETPARTSPEC
+PREHOOK: Input: default@ice_dropped_bucket
+POSTHOOK: query: alter table ice_dropped_bucket set partition spec (day(ts))
+POSTHOOK: type: ALTERTABLE_SETPARTSPEC
+POSTHOOK: Input: default@ice_dropped_bucket
+POSTHOOK: Output: default@ice_dropped_bucket
+PREHOOK: query: insert into ice_dropped_bucket values
+    (3, '2024-01-02 09:07:30', 'us'),
+    (5, '2024-01-03 08:07:59', 'eu')
+PREHOOK: type: QUERY
+PREHOOK: Input: _dummy_database@_dummy_table
+PREHOOK: Output: default@ice_dropped_bucket
+POSTHOOK: query: insert into ice_dropped_bucket values
+    (3, '2024-01-02 09:07:30', 'us'),
+    (5, '2024-01-03 08:07:59', 'eu')
+POSTHOOK: type: QUERY
+POSTHOOK: Input: _dummy_database@_dummy_table
+POSTHOOK: Output: default@ice_dropped_bucket
+PREHOOK: query: alter table ice_dropped_bucket drop column region
+PREHOOK: type: ALTERTABLE_DROPCOL
+PREHOOK: Input: default@ice_dropped_bucket
+PREHOOK: Output: default@ice_dropped_bucket
+POSTHOOK: query: alter table ice_dropped_bucket drop column region
+POSTHOOK: type: ALTERTABLE_DROPCOL
+POSTHOOK: Input: default@ice_dropped_bucket
+POSTHOOK: Output: default@ice_dropped_bucket
+PREHOOK: query: show partitions ice_dropped_bucket
+PREHOOK: type: SHOWPARTITIONS
+PREHOOK: Input: default@ice_dropped_bucket
+POSTHOOK: query: show partitions ice_dropped_bucket
+POSTHOOK: type: SHOWPARTITIONS
+POSTHOOK: Input: default@ice_dropped_bucket
+region_bucket=__HIVE_DEFAULT_PARTITION__
+ts_day=2024-01-02
+ts_day=2024-01-03
+PREHOOK: query: explain select id from ice_dropped_bucket where ts < '2024-01-02 00:00:00'
+PREHOOK: type: QUERY
+PREHOOK: Input: default@ice_dropped_bucket
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: explain select id from ice_dropped_bucket where ts < '2024-01-02 00:00:00'
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@ice_dropped_bucket
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+STAGE DEPENDENCIES:
+  Stage-1 is a root stage
+  Stage-0 depends on stages: Stage-1
+
+STAGE PLANS:
+  Stage: Stage-1
+    Tez
+#### A masked pattern was here ####
+      Vertices:
+        Map 1 
+            Map Operator Tree:
+                TableScan
+                  alias: ice_dropped_bucket
+                  filterExpr: (ts < TIMESTAMP'2024-01-02 00:00:00') (type: boolean)
+                  Statistics: Num rows: 3 Data size: #Masked# Basic stats: COMPLETE Column stats: PARTIAL
+                  Filter Operator
+                    predicate: (ts < TIMESTAMP'2024-01-02 00:00:00') (type: boolean)
+                    Statistics: Num rows: 1 Data size: #Masked# Basic stats: COMPLETE Column stats: PARTIAL
+                    Select Operator
+                      expressions: id (type: int)
+                      outputColumnNames: _col0
+                      Statistics: Num rows: 1 Data size: #Masked# Basic stats: COMPLETE Column stats: PARTIAL
+                      File Output Operator
+                        compressed: false
+                        Statistics: Num rows: 1 Data size: #Masked# Basic stats: COMPLETE Column stats: PARTIAL
+                        table:
+                            input format: org.apache.hadoop.mapred.SequenceFileInputFormat
+                            output format: org.apache.hadoop.hive.ql.io.HiveSequenceFileOutputFormat
+                            serde: org.apache.hadoop.hive.serde2.lazy.LazySimpleSerDe
+            Execution mode: vectorized
+
+  Stage: Stage-0
+    Fetch Operator
+      limit: -1
+      Processor Tree:
+        ListSink
+
+PREHOOK: query: select id from ice_dropped_bucket where ts < '2024-01-02 00:00:00'
+PREHOOK: type: QUERY
+PREHOOK: Input: default@ice_dropped_bucket
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select id from ice_dropped_bucket where ts < '2024-01-02 00:00:00'
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@ice_dropped_bucket
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+1
+2
+PREHOOK: query: select count(*) from ice_dropped_bucket
+PREHOOK: type: QUERY
+PREHOOK: Input: default@ice_dropped_bucket
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select count(*) from ice_dropped_bucket
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@ice_dropped_bucket
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+5
+PREHOOK: query: select `partition`, spec_id, record_count, file_count from default.ice_dropped_bucket.partitions
+PREHOOK: type: QUERY
+PREHOOK: Input: default@ice_dropped_bucket
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select `partition`, spec_id, record_count, file_count from default.ice_dropped_bucket.partitions
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@ice_dropped_bucket
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+NULL	0	3	1
+{"ts_day":"2024-01-02"}	1	1	1
+{"ts_day":"2024-01-03"}	1	1	1
+PREHOOK: query: select id, partition__name from ice_dropped
+PREHOOK: type: QUERY
+PREHOOK: Input: default@ice_dropped
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select id, partition__name from ice_dropped
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@ice_dropped
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+1	region=__HIVE_DEFAULT_PARTITION__
+2	region=__HIVE_DEFAULT_PARTITION__
+3	ts_day=2024-01-02
+4	region=__HIVE_DEFAULT_PARTITION__
+5	ts_day=2024-01-03
+6	ts_day=2024-01-03
+PREHOOK: query: select id, partition__name from ice_dropped_bucket
+PREHOOK: type: QUERY
+PREHOOK: Input: default@ice_dropped_bucket
+PREHOOK: Output: hdfs://### HDFS PATH ###
+POSTHOOK: query: select id, partition__name from ice_dropped_bucket
+POSTHOOK: type: QUERY
+POSTHOOK: Input: default@ice_dropped_bucket
+POSTHOOK: Output: hdfs://### HDFS PATH ###
+1	region_bucket=__HIVE_DEFAULT_PARTITION__
+2	region_bucket=__HIVE_DEFAULT_PARTITION__
+3	ts_day=2024-01-02
+4	region_bucket=__HIVE_DEFAULT_PARTITION__
+5	ts_day=2024-01-03
