@@ -45,6 +45,18 @@ POSTHOOK: query: insert into ice_dropped values
 POSTHOOK: type: QUERY
 POSTHOOK: Input: _dummy_database@_dummy_table
 POSTHOOK: Output: default@ice_dropped
+PREHOOK: query: alter table ice_dropped create tag both_specs
+PREHOOK: type: ALTERTABLE_CREATETAG
+PREHOOK: Input: default@ice_dropped
+POSTHOOK: query: alter table ice_dropped create tag both_specs
+POSTHOOK: type: ALTERTABLE_CREATETAG
+POSTHOOK: Input: default@ice_dropped
+PREHOOK: query: truncate table ice_dropped
+PREHOOK: type: TRUNCATETABLE
+PREHOOK: Output: default@ice_dropped
+POSTHOOK: query: truncate table ice_dropped
+POSTHOOK: type: TRUNCATETABLE
+POSTHOOK: Output: default@ice_dropped
 PREHOOK: query: alter table ice_dropped drop column region
 PREHOOK: type: ALTERTABLE_DROPCOL
 PREHOOK: Input: default@ice_dropped
@@ -53,6 +65,12 @@ POSTHOOK: query: alter table ice_dropped drop column region
 POSTHOOK: type: ALTERTABLE_DROPCOL
 POSTHOOK: Input: default@ice_dropped
 POSTHOOK: Output: default@ice_dropped
+PREHOOK: query: alter table ice_dropped execute set_current_snapshot('both_specs')
+PREHOOK: type: ALTERTABLE_EXECUTE
+PREHOOK: Input: default@ice_dropped
+POSTHOOK: query: alter table ice_dropped execute set_current_snapshot('both_specs')
+POSTHOOK: type: ALTERTABLE_EXECUTE
+POSTHOOK: Input: default@ice_dropped
 PREHOOK: query: select id, ts from ice_dropped
 PREHOOK: type: QUERY
 PREHOOK: Input: default@ice_dropped
@@ -216,6 +234,18 @@ POSTHOOK: query: insert into ice_dropped_bucket values
 POSTHOOK: type: QUERY
 POSTHOOK: Input: _dummy_database@_dummy_table
 POSTHOOK: Output: default@ice_dropped_bucket
+PREHOOK: query: alter table ice_dropped_bucket create tag both_specs
+PREHOOK: type: ALTERTABLE_CREATETAG
+PREHOOK: Input: default@ice_dropped_bucket
+POSTHOOK: query: alter table ice_dropped_bucket create tag both_specs
+POSTHOOK: type: ALTERTABLE_CREATETAG
+POSTHOOK: Input: default@ice_dropped_bucket
+PREHOOK: query: truncate table ice_dropped_bucket
+PREHOOK: type: TRUNCATETABLE
+PREHOOK: Output: default@ice_dropped_bucket
+POSTHOOK: query: truncate table ice_dropped_bucket
+POSTHOOK: type: TRUNCATETABLE
+POSTHOOK: Output: default@ice_dropped_bucket
 PREHOOK: query: alter table ice_dropped_bucket drop column region
 PREHOOK: type: ALTERTABLE_DROPCOL
 PREHOOK: Input: default@ice_dropped_bucket
@@ -224,6 +254,12 @@ POSTHOOK: query: alter table ice_dropped_bucket drop column region
 POSTHOOK: type: ALTERTABLE_DROPCOL
 POSTHOOK: Input: default@ice_dropped_bucket
 POSTHOOK: Output: default@ice_dropped_bucket
+PREHOOK: query: alter table ice_dropped_bucket execute set_current_snapshot('both_specs')
+PREHOOK: type: ALTERTABLE_EXECUTE
+PREHOOK: Input: default@ice_dropped_bucket
+POSTHOOK: query: alter table ice_dropped_bucket execute set_current_snapshot('both_specs')
+POSTHOOK: type: ALTERTABLE_EXECUTE
+POSTHOOK: Input: default@ice_dropped_bucket
 PREHOOK: query: show partitions ice_dropped_bucket
 PREHOOK: type: SHOWPARTITIONS
 PREHOOK: Input: default@ice_dropped_bucket

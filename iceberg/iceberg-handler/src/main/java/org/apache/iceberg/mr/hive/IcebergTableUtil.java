@@ -908,6 +908,19 @@ public class IcebergTableUtil {
     return table.specs().size() > 1;
   }
 
+  /**
+   * Returns the ids of the partition specs the table still holds files of: a manifest with live files in the head of
+   * main or of another branch. A tag is left out, as it is read with the schema of its own snapshot.
+   */
+  public static Set<Integer> liveSpecIds(Table table) {
+    return table.refs().values().stream()
+        .filter(SnapshotRef::isBranch)
+        .flatMap(ref -> table.snapshot(ref.snapshotId()).allManifests(table.io()).stream())
+        .filter(manifest -> manifest.hasAddedFiles() || manifest.hasExistingFiles())
+        .map(ManifestFile::partitionSpecId)
+        .collect(Collectors.toSet());
+  }
+
   private static Set<Object> getUniquePartitionValues(
       Table table, List<ManifestFile> dataManifests, Type.PrimitiveType firstPartitionFieldType) {
     Set<Object> uniqueValues = new TreeSet<>(Comparators.forType(firstPartitionFieldType));

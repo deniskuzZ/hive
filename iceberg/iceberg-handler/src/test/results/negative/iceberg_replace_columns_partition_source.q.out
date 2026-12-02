@@ -1,0 +1,42 @@
+PREHOOK: query: create external table ice_replace_source (id int, ts timestamp, region string)
+    partitioned by spec (region)
+stored by iceberg tblproperties ('format-version'='2')
+PREHOOK: type: CREATETABLE
+PREHOOK: Output: database:default
+PREHOOK: Output: default@ice_replace_source
+POSTHOOK: query: create external table ice_replace_source (id int, ts timestamp, region string)
+    partitioned by spec (region)
+stored by iceberg tblproperties ('format-version'='2')
+POSTHOOK: type: CREATETABLE
+POSTHOOK: Output: database:default
+POSTHOOK: Output: default@ice_replace_source
+PREHOOK: query: insert into ice_replace_source values (1, '2024-01-01 10:07:00', 'eu'), (2, '2024-01-01 11:30:00', 'us')
+PREHOOK: type: QUERY
+PREHOOK: Input: _dummy_database@_dummy_table
+PREHOOK: Output: default@ice_replace_source
+POSTHOOK: query: insert into ice_replace_source values (1, '2024-01-01 10:07:00', 'eu'), (2, '2024-01-01 11:30:00', 'us')
+POSTHOOK: type: QUERY
+POSTHOOK: Input: _dummy_database@_dummy_table
+POSTHOOK: Output: default@ice_replace_source
+PREHOOK: query: alter table ice_replace_source set partition spec (day(ts))
+PREHOOK: type: ALTERTABLE_SETPARTSPEC
+PREHOOK: Input: default@ice_replace_source
+POSTHOOK: query: alter table ice_replace_source set partition spec (day(ts))
+POSTHOOK: type: ALTERTABLE_SETPARTSPEC
+POSTHOOK: Input: default@ice_replace_source
+POSTHOOK: Output: default@ice_replace_source
+PREHOOK: query: insert into ice_replace_source values (3, '2024-01-02 09:07:30', 'us')
+PREHOOK: type: QUERY
+PREHOOK: Input: _dummy_database@_dummy_table
+PREHOOK: Output: default@ice_replace_source
+POSTHOOK: query: insert into ice_replace_source values (3, '2024-01-02 09:07:30', 'us')
+POSTHOOK: type: QUERY
+POSTHOOK: Input: _dummy_database@_dummy_table
+POSTHOOK: Output: default@ice_replace_source
+PREHOOK: query: alter table ice_replace_source replace columns (id int, ts timestamp)
+PREHOOK: type: ALTERTABLE_REPLACECOLS
+PREHOOK: Input: default@ice_replace_source
+PREHOOK: Output: default@ice_replace_source
+FAILED: Execution Error, return code 40013 from org.apache.hadoop.hive.ql.ddl.DDLTask. Unable to alter table. java.lang.IllegalArgumentException: Cannot drop column 'region': the table still holds files of partition spec 0, which partitions on it; rewrite them first
+#### A masked pattern was here ####
+

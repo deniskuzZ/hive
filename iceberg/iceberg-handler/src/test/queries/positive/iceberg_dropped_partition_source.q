@@ -1,10 +1,12 @@
 --! qt:replace:/(\s+Statistics\: Num rows\: \d+ Data size\:\s+)\S+(\s+Basic stats\: \S+ Column stats\: \S+)/$1#Masked#$2/
 -- SORT_QUERY_RESULTS
 
--- Iceberg allows dropping the source column of a partition field of a spec that is no longer the default. The table
--- still holds the files of that spec, and every query on it has to work: rows 1, 2 and 4 are the files of the region
--- spec, rows 3, 5 and 6 those of the day(ts) spec. Once region is gone, the region spec's partitions have no value
--- left to tell them apart: Iceberg's own partitions table shows them as one partition of no value, and so does Hive.
+-- Iceberg allows dropping the source column of a partition field of a spec that is no longer the default. Hive refuses
+-- it while the table holds files of that spec (iceberg_drop_column_partition_source.q), but other engines do not, and
+-- going back to a snapshot taken before the drop brings such files back: every query on the table has to work. Rows
+-- 1, 2 and 4 are files of the region spec, rows 3, 5 and 6 of the day(ts) spec. Once region is gone, the region
+-- spec's partitions have no value left to tell them apart: Iceberg's own partitions table shows them as one partition
+-- of no value, and so does Hive.
 
 set hive.explain.user=false;
 set hive.fetch.task.conversion=none;
@@ -25,7 +27,14 @@ insert into ice_dropped values
     (5, '2024-01-03 08:07:59', 'eu'),
     (6, '2024-01-03 22:15:00', 'us');
 
+alter table ice_dropped create tag both_specs;
+
+-- with no file of the region spec left, region can go
+truncate table ice_dropped;
+
 alter table ice_dropped drop column region;
+
+alter table ice_dropped execute set_current_snapshot('both_specs');
 
 -- every row
 select id, ts from ice_dropped;
@@ -67,7 +76,14 @@ insert into ice_dropped_bucket values
     (3, '2024-01-02 09:07:30', 'us'),
     (5, '2024-01-03 08:07:59', 'eu');
 
+alter table ice_dropped_bucket create tag both_specs;
+
+-- with no file of the region spec left, region can go
+truncate table ice_dropped_bucket;
+
 alter table ice_dropped_bucket drop column region;
+
+alter table ice_dropped_bucket execute set_current_snapshot('both_specs');
 
 show partitions ice_dropped_bucket;
 
