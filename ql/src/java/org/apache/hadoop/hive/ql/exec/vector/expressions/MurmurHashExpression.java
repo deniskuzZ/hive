@@ -28,6 +28,8 @@ import org.apache.hadoop.hive.ql.exec.vector.VectorExpressionDescriptor.Builder;
 import org.apache.hadoop.hive.ql.exec.vector.VectorExpressionDescriptor.Descriptor;
 import org.apache.hadoop.hive.ql.exec.vector.VectorizedRowBatch;
 import org.apache.hadoop.hive.ql.metadata.HiveException;
+import org.apache.hadoop.hive.serde2.objectinspector.PrimitiveObjectInspector.PrimitiveCategory;
+import org.apache.hive.common.util.Murmur3;
 
 /**
  * Base class for vectorized implementation of GenericUDFMurmurHash. See subclasses for int/string
@@ -114,6 +116,27 @@ public abstract class MurmurHashExpression extends VectorExpression {
    */
   protected abstract void hash(ColumnVector inputColVector1, ColumnVector inputColVector2,
       LongColumnVector outputColVector, int i, ByteBuffer byteBuffer);
+
+  /**
+   * Hashes a value of an INT family column as ObjectInspectorUtils.hashCodeMurmur hashes a value of its type.
+   */
+  protected static int hashLong(long value, PrimitiveCategory category, ByteBuffer byteBuffer) {
+    switch (category) {
+      case BOOLEAN:
+      case BYTE:
+        return (int) value;
+      case SHORT:
+        byteBuffer.clear();
+        byteBuffer.putShort((short) value);
+        return Murmur3.hash32(byteBuffer.array(), 2);
+      case INT:
+        byteBuffer.clear();
+        byteBuffer.putInt((int) value);
+        return Murmur3.hash32(byteBuffer.array(), 4);
+      default: // LONG
+        return Murmur3.hash32(value);
+    }
+  }
 
   @Override
   public Descriptor getDescriptor() {
