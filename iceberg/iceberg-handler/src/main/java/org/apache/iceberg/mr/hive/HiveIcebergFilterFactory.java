@@ -24,12 +24,15 @@ import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.apache.hadoop.hive.common.type.HiveDecimal;
+import org.apache.hadoop.hive.common.type.TimestampTZ;
 import org.apache.hadoop.hive.ql.io.sarg.ExpressionTree;
 import org.apache.hadoop.hive.ql.io.sarg.PredicateLeaf;
 import org.apache.hadoop.hive.ql.io.sarg.SearchArgument;
@@ -136,6 +139,7 @@ public class HiveIcebergFilterFactory {
           // clause, where DynamicValue is not evaluable in Tez AM, where Hive filter is translated into Iceberg filter.
           // Overwriting to constant true as the optimization will be utilized by Hive/Tez and no-op for Iceberg.
           // (Also: the original filter and Iceberg filter are both part of JobConf on the execution side.)
+          // A task has the values: its residual filter gets both bounds.
           return Expressions.alwaysTrue();
         }
       case IS_NULL:
@@ -357,19 +361,33 @@ public class HiveIcebergFilterFactory {
       case STRING:
         return leaf.getLiteralList();
       case DATE:
-        return leaf.getLiteralList().stream().map(value -> daysFromDate((Date) value))
+        return leaf.getLiteralList().stream().map(value -> daysFromDate((Date) boxRuntimeValue(value)))
                 .collect(Collectors.toList());
       case DECIMAL:
         return leaf.getLiteralList().stream()
-                .map(value -> hiveDecimalToBigDecimal((HiveDecimalWritable) value))
+                .map(value -> hiveDecimalToBigDecimal((HiveDecimalWritable) boxRuntimeValue(value)))
                 .collect(Collectors.toList());
       case TIMESTAMP:
         return leaf.getLiteralList().stream()
-                .map(value -> microsFromTimestamp((Timestamp) value))
+                .map(value -> microsFromTimestamp((Timestamp) boxRuntimeValue(value)))
                 .collect(Collectors.toList());
       default:
         throw new UnsupportedOperationException("Unknown type: " + leaf.getType());
     }
+  }
+
+  /**
+   * The bounds of a semijoin's BETWEEN are runtime values, which a task resolves to the Hive type of the column
+   * (DynamicValue#getLiteral). This boxes them as ConvertAstToSearchArg boxes a constant.
+   */
+  private static Object boxRuntimeValue(Object value) {
+    return switch (value) {
+      case org.apache.hadoop.hive.common.type.Date date -> Date.valueOf(LocalDate.ofEpochDay(date.toEpochDay()));
+      case org.apache.hadoop.hive.common.type.Timestamp timestamp -> timestamp.toSqlTimestamp();
+      case TimestampTZ timestamp -> Timestamp.valueOf(timestamp.getZonedDateTime().toLocalDateTime());
+      case HiveDecimal decimal -> new HiveDecimalWritable(decimal);
+      default -> value;
+    };
   }
 
   private static BigDecimal hiveDecimalToBigDecimal(HiveDecimalWritable hiveDecimalWritable) {

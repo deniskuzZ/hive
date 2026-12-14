@@ -24,6 +24,11 @@ import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import org.apache.hadoop.conf.Configuration;
+import org.apache.hadoop.hive.common.type.HiveDecimal;
+import org.apache.hadoop.hive.common.type.TimestampTZ;
+import org.apache.hadoop.hive.common.type.TimestampTZUtil;
+import org.apache.hadoop.hive.ql.io.sarg.LiteralDelegate;
 import org.apache.hadoop.hive.ql.io.sarg.PredicateLeaf;
 import org.apache.hadoop.hive.ql.io.sarg.SearchArgument;
 import org.apache.hadoop.hive.ql.io.sarg.SearchArgumentFactory;
@@ -270,6 +275,82 @@ public class TestHiveIcebergFilterFactory {
     UnboundPredicate actual = (UnboundPredicate) HiveIcebergFilterFactory.generateFilterExpression(arg);
 
     assertPredicatesMatch(expected, actual);
+  }
+
+  // A semijoin's BETWEEN takes its bounds from runtime values, which a task resolves when it builds the filter:
+  // DynamicValue.getLiteral returns the column's Java object, not the boxed type of a constant
+
+  @Test
+  public void testBetweenRuntimeTimestamps() {
+    assertRuntimeBetween(PredicateLeaf.Type.TIMESTAMP,
+        org.apache.hadoop.hive.common.type.Timestamp.valueOf("2024-06-01 00:00:00"),
+        org.apache.hadoop.hive.common.type.Timestamp.valueOf("2024-06-01 23:59:59.123456"),
+        Literal.of("2024-06-01T00:00:00").to(Types.TimestampType.withoutZone()).value(),
+        Literal.of("2024-06-01T23:59:59.123456").to(Types.TimestampType.withoutZone()).value());
+  }
+
+  @Test
+  public void testBetweenRuntimeDates() {
+    assertRuntimeBetween(PredicateLeaf.Type.DATE,
+        org.apache.hadoop.hive.common.type.Date.valueOf("2015-11-12"),
+        org.apache.hadoop.hive.common.type.Date.valueOf("2015-12-01"),
+        Literal.of("2015-11-12").to(Types.DateType.get()).value(),
+        Literal.of("2015-12-01").to(Types.DateType.get()).value());
+  }
+
+  @Test
+  public void testBetweenRuntimeDecimals() {
+    assertRuntimeBetween(PredicateLeaf.Type.DECIMAL, HiveDecimal.create("20.12"), HiveDecimal.create("30.5"),
+        new BigDecimal("20.12"), new BigDecimal("30.5"));
+  }
+
+  @Test
+  public void testBetweenRuntimeLocalZoneTimestamps() {
+    TimestampTZ lower = TimestampTZUtil.parse("2024-06-01 00:00:00 UTC");
+    TimestampTZ upper = TimestampTZUtil.parse("2024-06-01 23:59:59.123456 UTC");
+    // as ConvertAstToSearchArg boxes constants of the type
+    SearchArgument constants = SearchArgumentFactory.newBuilder().startAnd()
+        .between("col", PredicateLeaf.Type.TIMESTAMP, Timestamp.valueOf(lower.getZonedDateTime().toLocalDateTime()),
+            Timestamp.valueOf(upper.getZonedDateTime().toLocalDateTime())).end().build();
+    And expected = (And) HiveIcebergFilterFactory.generateFilterExpression(constants);
+
+    assertRuntimeBetween(PredicateLeaf.Type.TIMESTAMP, lower, upper,
+        ((UnboundPredicate<?>) expected.left()).literal().value(),
+        ((UnboundPredicate<?>) expected.right()).literal().value());
+  }
+
+  private static void assertRuntimeBetween(PredicateLeaf.Type type, Object lower, Object upper,
+      Object expectedLower, Object expectedUpper) {
+    SearchArgument arg = SearchArgumentFactory.newBuilder().startAnd()
+        .between("col", type, runtimeValue(lower), runtimeValue(upper)).end().build();
+
+    And actual = (And) HiveIcebergFilterFactory.generateFilterExpression(arg);
+
+    assertEquals(Expressions.greaterThanOrEqual("col", expectedLower).toString(), actual.left().toString());
+    assertEquals(Expressions.lessThanOrEqual("col", expectedUpper).toString(), actual.right().toString());
+  }
+
+  private static LiteralDelegate runtimeValue(Object value) {
+    return new LiteralDelegate() {
+      @Override
+      public Object getLiteral() {
+        return value;
+      }
+
+      @Override
+      public String getId() {
+        return "runtime";
+      }
+
+      @Override
+      public void setConf(Configuration conf) {
+      }
+
+      @Override
+      public Configuration getConf() {
+        return null;
+      }
+    };
   }
 
   private void assertPredicatesMatch(UnboundPredicate<?> expected, UnboundPredicate<?> actual) {
